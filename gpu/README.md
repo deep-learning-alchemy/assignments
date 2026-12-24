@@ -130,6 +130,49 @@ Run it from the repo root:
 uv run python -m gpu.local_default_train
 ```
 
+## Run The Experiment Launchers Locally
+
+The experiment launchers (the smoke run, LR tuning, A1, the A3 training runs,
+and A4 sweeps) call `launch_training_jobs`, which submits to Modal by default.
+To run them on this machine's GPUs instead, for example on a rented GPU box,
+set the launch backend in [../utils.py](../utils.py):
+
+```python
+CONFIG_LAUNCH_BACKEND = "local"
+```
+
+or set it for one command:
+
+```bash
+DL_ALCHEMY_LAUNCH_BACKEND=local uv run python -m experiments.lr_tuning.launch_lr_tuning
+```
+
+No launcher needs editing. The local backend, in [../local_train.py](../local_train.py):
+
+- runs each `TrainConfig` in its own process, pinned to one GPU, so every job
+  keeps `torch.compile`;
+- runs one job per visible GPU at a time and queues the rest; pass
+  `max_parallel_runs=...` to `launch_training_jobs`, or set
+  `CUDA_VISIBLE_DEVICES`, to use fewer GPUs;
+- ignores `gpu=...`, which only selects a Modal GPU type;
+- skips models that already finished, like the Modal path, unless
+  `force_run=True`;
+- blocks until every job has finished, unlike Modal's detached jobs, so run it
+  inside `tmux` or `screen` on a remote machine;
+- streams training output to the terminal when one job runs at a time; with
+  several, writes one log file per job under `CONFIG_SCRATCH_ROOT/local_jobs/`
+  and prints its path when the job starts;
+- checks for a W&B login before starting runs with `wandb_online=True`, and
+  raises an error at the end if any job failed.
+
+Tools that start their own Modal functions are not covered: the A3 Hessian and
+connectivity measurements; the A4/A5 `measure_default` scripts (call their
+`measure()` function directly); the A5 launchers (use their `local=True`
+option); and A6 (use `train(cfg)`, as in the A6 README).
+
+On a rented machine, checkpoints live only on that machine's disk. Copy
+`CONFIG_SCRATCH_ROOT/ckpts` off it before you destroy the instance.
+
 ## W&B
 
 Modal secrets are not used outside Modal. For local GPU runs:

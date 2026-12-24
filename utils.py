@@ -19,6 +19,11 @@ CONFIG_MODAL_ENVIRONMENT = "YOUR_MODAL_ENVIRONMENT"
 CONFIG_WANDB_ENTITY = "YOUR_WANDB_USERNAME_OR_TEAM"
 CONFIG_WANDB_PROJECT = "assignments"
 
+# Where `launch_training_jobs` runs training: "modal" (the course default) or
+# "local" (this machine's CUDA GPUs, e.g. a rented GPU box; see gpu/README.md).
+# The environment variable DL_ALCHEMY_LAUNCH_BACKEND overrides this setting.
+CONFIG_LAUNCH_BACKEND = "modal"
+
 # Non-Modal users only: advanced local path overrides.
 # Leave these as None to use the default local directories.
 CONFIG_SCRATCH_ROOT = None
@@ -49,6 +54,23 @@ def config_value(name, *env_names, default=None):
 def config_str(name, *env_names, default=None):
     value = config_value(name, *env_names, default=default)
     return None if value is None else str(value)
+
+
+LAUNCH_BACKENDS = ("modal", "local")
+
+
+def launch_backend():
+    backend = config_str(
+        "CONFIG_LAUNCH_BACKEND",
+        "DL_ALCHEMY_LAUNCH_BACKEND",
+        default="modal",
+    ).strip().lower()
+    if backend not in LAUNCH_BACKENDS:
+        raise ValueError(
+            f"Launch backend must be one of {LAUNCH_BACKENDS}, got {backend!r}. "
+            "Set CONFIG_LAUNCH_BACKEND in utils.py or DL_ALCHEMY_LAUNCH_BACKEND."
+        )
+    return backend
 
 
 def timestamped_modal_app_name(base_name: str) -> str:

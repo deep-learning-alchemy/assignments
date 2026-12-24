@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import modal
 
 from metric_logging import importable_metric_loggers
+from utils import launch_backend
 from modal_utils import (
     DEFAULT_WANDB_SECRET_NAME,
     MODAL_DATA_DIR,
@@ -137,6 +138,16 @@ def launch_training_jobs(
     environment_name: str = MODAL_ENVIRONMENT,
     max_parallel_runs: int | None = None,
 ):
+    if launch_backend() == "local":
+        from local_train import launch_training_jobs as launch_local_training_jobs
+
+        return launch_local_training_jobs(
+            configs,
+            gpu=gpu,
+            environment_name=environment_name,
+            max_parallel_runs=max_parallel_runs,
+        )
+
     assert isinstance(
         configs, list
     ), "launch_training_jobs expects a list[TrainConfig]; use [config] for one job."
